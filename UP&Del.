@@ -1,0 +1,206 @@
+javascript:(function() {
+    /* التنسيق السينمائي المعتمد - بدون أي تغيير */
+    const styles = `
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+        #wow-sys-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 10, 20, 0.95); backdrop-filter: blur(10px); z-index: 9999999; display: flex; align-items: center; justify-content: center; font-family: 'Cairo', sans-serif; direction: rtl; }
+        #wow-sys-card { background: white; width: 550px; border-radius: 25px; padding: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); text-align: center; }
+        .sys-info { background: #f1f5f9; padding: 15px; border-radius: 15px; margin-bottom: 20px; border: 1px solid #e2e8f0; }
+        .sys-info h4 { margin: 5px 0; color: #1e293b; font-size: 18px; }
+        .sys-step { padding: 12px; margin: 8px 0; border-radius: 12px; background: #f8fafc; transition: 0.3s; border-right: 5px solid #cbd5e1; text-align: right; font-size: 14px; }
+        .sys-step.active { background: #e0e7ff; border-right-color: #4f46e5; font-weight: bold; }
+        .sys-step.done { background: #ecfdf5; border-right-color: #10b981; color: #10b981; }
+        .sys-input { width: 100%; padding: 15px; border: 2px solid #ddd; border-radius: 12px; font-size: 20px; text-align: center; margin-bottom: 20px; }
+        .sys-btn { background: #4f46e5; color: white; border: none; padding: 15px 30px; border-radius: 12px; cursor: pointer; font-size: 18px; width: 100%; font-weight: bold; }
+        #final-msg { display:none; color: #10b981; font-weight: bold; font-size: 20px; margin-top: 15px; }
+        .ok-btn { display:none; background: #10b981; color: white; border: none; padding: 12px 40px; border-radius: 12px; cursor: pointer; font-size: 18px; font-weight: bold; margin-top: 20px; width: 100%; transition: 0.3s; }
+        .ok-btn:hover { background: #059669; transform: translateY(-2px); }
+    `;
+
+    const styleSheet = document.createElement('style');
+    styleSheet.innerHTML = styles;
+    document.head.appendChild(styleSheet);
+
+    const overlay = document.createElement('div');
+    overlay.id = 'wow-sys-overlay';
+    overlay.innerHTML = `
+        <div id="wow-sys-card">
+            <h2 style="margin-bottom:15px">تصعيد المنتج و حذفه 🚀❌</h2>
+            <div id="init-box">
+                <input type="number" id="prod-id" class="sys-input" placeholder="أدخل ID المنتج المراد رفعه و حذفه">
+                <button id="start-btn" class="sys-btn">بدء العملية  🚀</button>
+            </div>
+            <div id="steps-box" style="display:none">
+                <div class="sys-info">
+                    <h4 id="display-id">الرقم: ---</h4>
+                    <h4 id="display-name">الاسم: جاري الجلب...</h4>
+                </div>
+                <div id="step1" class="sys-step">1. جلب بيانات المنتج</div>
+                <div id="step2" class="sys-step">2. تهيئة صفحة الإضافة بالخلفية</div>
+                <div id="step3" class="sys-step">3. حقن البيانات (Select2 & Images)</div>
+                <div id="step4" class="sys-step">4. حفظ المنتج</div>
+                <div id="step5" class="sys-step">5. تنفيذ الحذف النهائي للمنتج القديم</div>
+                <div id="final-msg">✓ تمت عملية التصعيد والحذف بنجاح!</div>
+                <button id="ok-confirm-btn" class="ok-btn">موافق 👍</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const okBtn = document.getElementById('ok-confirm-btn');
+    okBtn.onclick = () => location.reload();
+
+    const trigger = (doc, el) => {
+        if (!el) return;
+        ['input', 'change', 'blur'].forEach(e => el.dispatchEvent(new Event(e, { bubbles: true })));
+        if (doc.defaultView.jQuery && doc.defaultView.$(el).data('select2')) doc.defaultView.$(el).trigger('change');
+    };
+
+    document.getElementById('start-btn').onclick = async () => {
+        const id = document.getElementById('prod-id').value;
+        if (!id) return;
+        document.getElementById('init-box').style.display = 'none';
+        document.getElementById('steps-box').style.display = 'block';
+        document.getElementById('display-id').innerText = `الرقم التعريفى: ${id}`;
+
+        const setStep = (n, s) => document.getElementById('step'+n).className = 'sys-step ' + s;
+
+        try {
+            setStep(1, 'active');
+            const editFrame = document.createElement('iframe');
+            editFrame.style.display = 'none';
+            editFrame.src = `https://wow-qi.com/admin/product/${id}/edit`;
+            document.body.appendChild(editFrame);
+            
+            await new Promise(r => editFrame.onload = r);
+            await new Promise(r => setTimeout(r, 2200));
+            const ed = editFrame.contentDocument;
+
+            /* التحقق من وجود المنتج فوراً - كما طلبت بدون تعديل على المنطق */
+            const nameInput = ed.querySelector('[name="name"]');
+            if (!nameInput || ed.title.includes('404') || ed.body.innerText.includes('Not Found')) {
+                document.getElementById('display-name').innerHTML = '<span style="color:red">⚠️ خطأ: ID المنتج غير موجود!</span>';
+                setStep(1, 'active'); 
+                document.getElementById('step1').style.borderRightColor = 'red';
+                document.getElementById('step1').innerText = '❌ فشل: المنتج غير موجود في النظام';
+                
+                // إظهار زر موافق للفشل وتغيير لونه للأحمر وتغيير النص
+                okBtn.style.display = 'block';
+                okBtn.style.background = '#ef4444';
+                okBtn.innerText = 'إغلاق ❌';
+                return; // إنهاء العملية فوراً هنا
+            }
+
+            const pName = nameInput.value || 'غير معروف';
+            document.getElementById('display-name').innerText = `المنتج: ${pName}`;
+            
+            const data = {
+                basic: {
+                    'name': pName,
+                    'description': ed.querySelector('[name="description"]')?.value,
+                    'market_price': ed.querySelector('[name="market_price"]')?.value,
+                    'wow_price': ed.querySelector('[name="wow_price"]')?.value,
+                    'rate': ed.querySelector('[name="rate"]')?.value,
+                    'quantity': ed.querySelector('[name="quantity"]')?.value,
+                    'main_category_id': ed.querySelector('[name="main_category_id"]')?.value,
+                    'sub_category_id': ed.querySelector('[name="sub_category_id"]')?.value || ed.querySelector('[name="category_id"]')?.value,
+                    'brand_id': ed.querySelector('[name="brand_id"]')?.value
+                },
+                media: { t: ed.querySelector('#thumbnail')?.value, h: ed.querySelector('#holder')?.innerHTML },
+                config: {
+                    c: Array.from(ed.querySelectorAll('select[name="colors[]"] option:checked')).map(o => o.value),
+                    s: Array.from(ed.querySelectorAll('select[name="sizes[]"] option:checked')).map(o => o.value)
+                },
+                amounts: Array.from(ed.querySelectorAll('input[name*="amounts"]')).map(x => ({n: x.name, v: x.value})),
+                vImgs: Array.from(ed.querySelectorAll('.image-upload-container')).map(c => ({
+                    n: c.querySelector('input[name*="product_images"]')?.name,
+                    s: c.querySelector('img')?.src
+                })).filter(x => x.n && x.s)
+            };
+            setStep(1, 'done');
+
+            setStep(2, 'active');
+            const createFrame = document.createElement('iframe');
+            createFrame.style.display = 'none';
+            createFrame.src = 'https://wow-qi.com/admin/product/create';
+            document.body.appendChild(createFrame);
+            await new Promise(r => createFrame.onload = r);
+            await new Promise(r => setTimeout(r, 2200));
+            const cd = createFrame.contentDocument;
+            const cw = createFrame.contentWindow;
+            setStep(2, 'done');
+
+            setStep(3, 'active');
+            for (let k in data.basic) {
+                const el = cd.querySelector(`[name="${k}"]`);
+                if (el) { el.value = data.basic[k]; trigger(cd, el); }
+            }
+            await new Promise(r => setTimeout(r, 1000));
+            const sub = cd.querySelector('[name="sub_category_id"]') || cd.querySelector('[name="category_id"]');
+            if (sub) { cw.$(sub).val(data.basic.sub_category_id).trigger('change'); }
+            if (cd.querySelector('#thumbnail')) cd.querySelector('#thumbnail').value = data.media.t;
+            if (cd.querySelector('#holder')) cd.querySelector('#holder').innerHTML = data.media.h;
+            if (data.config.c.length) cw.$('select[name="colors[]"]').val(data.config.c).trigger('change');
+            if (data.config.s.length) cw.$('select[name="sizes[]"]').val(data.config.s).trigger('change');
+
+            await new Promise(res => {
+                let att = 0;
+                const check = setInterval(async () => {
+                    data.amounts.forEach(item => {
+                        const t = cd.querySelector(`input[name="${item.n}"]`);
+                        if (t) { t.value = item.v; trigger(cd, t); }
+                    });
+                    for (let vi of data.vImgs) {
+                        const inp = cd.querySelector(`input[name="${vi.n}"]`);
+                        if (inp && inp.files.length === 0) {
+                            const f = await (async (u) => { 
+                                try { const r = await fetch(u); const b = await r.blob(); return new File([b], 'img.png', {type:b.type}); } catch(e){return null;}
+                            })(vi.s);
+                            if (f) { const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; trigger(cd, inp); }
+                        }
+                    }
+                    if (cd.querySelector(`input[name="${data.amounts[0]?.n}"]`) || att > 12) { clearInterval(check); res(); }
+                    att++;
+                }, 1000);
+            });
+            setStep(3, 'done');
+
+            setStep(4, 'active');
+            const productForm = cd.querySelector('form[action*="product"]');
+            if (productForm) { productForm.submit(); } else { cd.querySelector('button[type="submit"]').click(); }
+            await new Promise(r => setTimeout(r, 6000));
+            setStep(4, 'done');
+
+            setStep(5, 'active');
+            const listFrame = document.createElement('iframe');
+            listFrame.style.display = 'none';
+            listFrame.src = 'https://wow-qi.com/admin/product'; 
+            document.body.appendChild(listFrame);
+            
+            await new Promise(r => listFrame.onload = r);
+            await new Promise(r => setTimeout(r, 1500));
+            const freshToken = listFrame.contentDocument.querySelector('meta[name="csrf-token"]')?.content || listFrame.contentDocument.querySelector('[name="_token"]')?.value;
+
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", `https://wow-qi.com/admin/product/${id}`, true);
+            xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+            xhr.setRequestHeader("X-CSRF-TOKEN", freshToken);
+            
+            xhr.onreadystatechange = function() {
+                if (this.readyState === 4) {
+                    setStep(5, 'done');
+                    document.getElementById('final-msg').style.display = 'block';
+                    
+                    // إظهار زر موافق للنجاح
+                    okBtn.style.display = 'block';
+                }
+            };
+            
+            const params = `_token=${encodeURIComponent(freshToken)}&_method=DELETE`;
+            xhr.send(params);
+
+        } catch (e) {
+            console.error(e);
+            alert('حدث خطأ فني');
+        }
+    };
+})();
