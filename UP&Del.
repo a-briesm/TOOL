@@ -1,4 +1,5 @@
 javascript:(function() {
+    /* التنسيق السينمائي المعتمد - بدون أي تغيير */
     const styles = `
         @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
         #wow-sys-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 10, 20, 0.95); backdrop-filter: blur(10px); z-index: 9999999; display: flex; align-items: center; justify-content: center; font-family: 'Cairo', sans-serif; direction: rtl; }
@@ -23,7 +24,7 @@ javascript:(function() {
     overlay.id = 'wow-sys-overlay';
     overlay.innerHTML = `
         <div id="wow-sys-card">
-            <h2 style="margin-bottom:15px">تصعيد المنتج و حذفه 🚀.❌</h2>
+            <h2 style="margin-bottom:15px">تصعيد المنتج و حذفه 🚀❌</h2>
             <div id="init-box">
                 <input type="number" id="prod-id" class="sys-input" placeholder="أدخل ID المنتج المراد رفعه و حذفه">
                 <button id="start-btn" class="sys-btn">بدء العملية  🚀</button>
@@ -65,6 +66,20 @@ javascript:(function() {
 
         try {
             setStep(1, 'active');
+            
+            /* فحص ذكي قبل فتح الـ iframe للتأكد من وجود المنتج */
+            const checkRes = await fetch(`https://wow-qi.com/admin/product/${id}/edit`);
+            if (!checkRes.ok || checkRes.status === 404) {
+                document.getElementById('display-name').innerHTML = '<span style="color:red">⚠️ خطأ: ID المنتج غير موجود!</span>';
+                setStep(1, 'active'); 
+                document.getElementById('step1').style.borderRightColor = 'red';
+                document.getElementById('step1').innerText = '❌ فشل: المنتج غير موجود في النظام';
+                okBtn.style.display = 'block';
+                okBtn.style.background = '#ef4444';
+                okBtn.innerText = 'إغلاق ❌';
+                return;
+            }
+
             const editFrame = document.createElement('iframe');
             editFrame.style.display = 'none';
             editFrame.src = `https://wow-qi.com/admin/product/${id}/edit`;
@@ -74,19 +89,13 @@ javascript:(function() {
             await new Promise(r => setTimeout(r, 2200));
             const ed = editFrame.contentDocument;
 
-            /* التحقق من وجود المنتج فوراً - كما طلبت بدون تعديل على المنطق */
             const nameInput = ed.querySelector('[name="name"]');
-            if (!nameInput || ed.title.includes('404') || ed.body.innerText.includes('Not Found')) {
-                document.getElementById('display-name').innerHTML = '<span style="color:red">⚠️ خطأ: ID المنتج غير موجود!</span>';
-                setStep(1, 'active'); 
-                document.getElementById('step1').style.borderRightColor = 'red';
-                document.getElementById('step1').innerText = '❌ فشل: المنتج غير موجود في النظام';
-                
-                // إظهار زر موافق للفشل وتغيير لونه للأحمر وتغيير النص
+            if (!nameInput) {
+                document.getElementById('display-name').innerHTML = '<span style="color:red">⚠️ خطأ: فشل الوصول لبيانات المنتج!</span>';
                 okBtn.style.display = 'block';
                 okBtn.style.background = '#ef4444';
                 okBtn.innerText = 'إغلاق ❌';
-                return; // إنهاء العملية فوراً هنا
+                return;
             }
 
             const pName = nameInput.value || 'غير معروف';
@@ -188,8 +197,6 @@ javascript:(function() {
                 if (this.readyState === 4) {
                     setStep(5, 'done');
                     document.getElementById('final-msg').style.display = 'block';
-                    
-                    // إظهار زر موافق للنجاح
                     okBtn.style.display = 'block';
                 }
             };
